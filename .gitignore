@@ -1,0 +1,15 @@
+**/target/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+.vscode/
+*.iml
+data/
+
+# Demo video: installed tools, raw takes, voice clips and final video
+tools/demo-video/node_modules/
+tools/demo-video/out/
+outputs/

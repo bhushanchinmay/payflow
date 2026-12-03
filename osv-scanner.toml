@@ -1,0 +1,9 @@
+# Advisories reviewed and judged not to apply to PayFlow. Fixed only in Spring Framework 7.
+
+[[IgnoredVulns]]
+id = "GHSA-j9f9-w8pj-32f8"
+reason = "Affects Server-Sent Events with view fragments. PayFlow has no SSE endpoints or server-side views."
+
+[[IgnoredVulns]]
+id = "GHSA-pc63-qcmh-9cmg"
+reason = "Affects XsltView. PayFlow renders no XSLT views and serves only JSON plus static files."
