@@ -1,0 +1,93 @@
+package com.payflow.persistence;
+
+import com.payflow.kernel.PaymentStatus;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+interface AccountRepository extends JpaRepository<AccountEntity, UUID> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from AccountEntity a where a.id in :ids order by a.id")
+    List<AccountEntity> findLockedByIds(@Param("ids") List<UUID> ids);
+    @Query(value = "select p.code from participants p join accounts a on a.participant_id = p.id where a.id = :accountId", nativeQuery = true)
+    String participantCode(@Param("accountId") UUID accountId);
+}
+
+interface PaymentRepository extends JpaRepository<PaymentEntity, UUID> {
+    Optional<PaymentEntity> findByIdempotencyKey(String idempotencyKey);
+    Optional<PaymentEntity> findByExternalPaymentId(String externalPaymentId);
+    List<PaymentEntity> findAllByOrderByCreatedAtDesc();
+    @Query("select p from PaymentEntity p where p.status in :statuses and p.createdAt >= :start and p.createdAt < :end")
+    List<PaymentEntity> findForDate(@Param("statuses") List<PaymentStatus> statuses, @Param("start") Instant start, @Param("end") Instant end);
+    boolean existsByStatusIn(List<PaymentStatus> statuses);
+}
+
+interface PaymentTimelineRepository extends JpaRepository<PaymentTimelineEntity, Long> {
+    List<PaymentTimelineEntity> findByPaymentIdOrderByOccurredAtAscIdAsc(UUID paymentId);
+}
+
+interface JournalTransactionRepository extends JpaRepository<JournalTransactionEntity, UUID> {
+    List<JournalTransactionEntity> findByPaymentIdOrderByCreatedAt(UUID paymentId);
+}
+
+interface LedgerEntryRepository extends JpaRepository<LedgerEntryEntity, UUID> {
+    List<LedgerEntryEntity> findByJournalIdOrderByCreatedAt(UUID journalId);
+    List<LedgerEntryEntity> findByAccountIdOrderByCreatedAt(UUID accountId);
+    @Query("select e from LedgerEntryEntity e where e.journalId in :journalIds order by e.createdAt")
+    List<LedgerEntryEntity> findByJournalIds(@Param("journalIds") List<UUID> journalIds);
+    @Query(value = "select p.code, sum(case when e.direction = 'CREDIT' then e.amount else -e.amount end) " +
+            "from ledger_entries e join journal_transactions j on j.id = e.journal_id " +
+            "join accounts a on a.id = e.account_id join participants p on p.id = a.participant_id " +
+            "where j.type in ('PAYMENT', 'REVERSAL') and e.created_at >= :start and e.created_at < :end " +
+            "group by p.code", nativeQuery = true)
+    List<Object[]> netPositions(@Param("start") Instant start, @Param("end") Instant end);
+}
+
+interface ReversalRepository extends JpaRepository<ReversalEntity, UUID> {
+    Optional<ReversalEntity> findByIdempotencyKey(String idempotencyKey);
+    Optional<ReversalEntity> findByPaymentId(UUID paymentId);
+}
+
+interface AuditRecordRepository extends JpaRepository<AuditRecordEntity, Long> {}
+
+interface OutboxEventRepository extends JpaRepository<OutboxEventEntity, UUID> {
+    List<OutboxEventEntity> findTop100ByPublishedAtIsNullOrderByOccurredAt();
+    long countByPublishedAtIsNull();
+}
+
+interface ProcessedEventRepository extends JpaRepository<ProcessedEventEntity, UUID> {}
+
+interface SettlementWindowRepository extends JpaRepository<SettlementWindowEntity, UUID> {
+    Optional<SettlementWindowEntity> findByBusinessDateAndCurrency(java.time.LocalDate date, String currency);
+    List<SettlementWindowEntity> findAllByOrderByBusinessDateDesc();
+}
+
+interface SettlementPositionRepository extends JpaRepository<SettlementPositionEntity, UUID> {
+    List<SettlementPositionEntity> findByWindowIdOrderByParticipantCode(UUID windowId);
+}
+
+interface ReconciliationRunRepository extends JpaRepository<ReconciliationRunEntity, UUID> {
+    Optional<ReconciliationRunEntity> findByInputHash(String inputHash);
+    List<ReconciliationRunEntity> findAllByOrderByCreatedAtDesc();
+}
+
+interface ReconciliationBreakRepository extends JpaRepository<ReconciliationBreakEntity, UUID> {
+    Optional<ReconciliationBreakEntity> findByDedupeKey(String dedupeKey);
+    List<ReconciliationBreakEntity> findAllByOrderByCreatedAtDesc();
+    long countByStatus(String status);
+}
+
+interface ReconciliationRunBreakRepository extends JpaRepository<ReconciliationRunBreakEntity, ReconciliationRunBreakId> {
+    long countByRunId(UUID runId);
+}
+
+interface BreakResolutionRepository extends JpaRepository<BreakResolutionEntity, UUID> {
+    List<BreakResolutionEntity> findByBreakIdOrderByCreatedAt(UUID breakId);
+}
