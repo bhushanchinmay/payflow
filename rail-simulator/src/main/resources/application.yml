@@ -1,0 +1,18 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: rail-simulator
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: rail-simulator
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        allow.auto.create.topics: false
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
