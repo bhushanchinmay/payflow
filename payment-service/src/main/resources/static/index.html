@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PayFlow Operations</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header><div><span class="eyebrow">BANKING OPERATIONS</span><h1>PayFlow</h1></div><button id="refresh">Refresh data</button></header>
+<nav>
+  <button class="tab active" data-view="payments">Payments</button>
+  <button class="tab" data-view="accounts">Accounts & ledger</button>
+  <button class="tab" data-view="settlements">Settlement</button>
+  <button class="tab" data-view="reconciliation">Reconciliation</button>
+</nav>
+<main>
+  <p id="message" role="status"></p>
+  <section id="payments" class="panel active"><h2>Payment status</h2><div id="payment-data"></div></section>
+  <section id="accounts" class="panel"><h2>Balances and immutable entries</h2><div id="account-data"></div></section>
+  <section id="settlements" class="panel"><h2>Settlement windows</h2><div id="settlement-data"></div></section>
+  <section id="reconciliation" class="panel"><h2>Runs and unresolved breaks</h2><div id="reconciliation-data"></div></section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
+
