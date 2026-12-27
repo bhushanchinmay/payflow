@@ -128,7 +128,20 @@ public class ReconciliationService {
                 .collect(Collectors.toMap(ReconciliationRunBreakCount::getRunId, ReconciliationRunBreakCount::getBreakCount));
         return allRuns.stream().map(run -> view(run, breakCounts.getOrDefault(run.id, 0L))).toList();
     }
-    public List<BreakView> listBreaks() { return breaks.findAllByOrderByCreatedAtDesc().stream().map(this::breakView).toList(); }
+
+    @Transactional(readOnly = true)
+    public List<BreakView> listBreaks() {
+        Map<UUID, BreakWithHistory> grouped = new LinkedHashMap<>();
+        for (Object[] row : breaks.findAllWithResolutionHistory()) {
+            ReconciliationBreakEntity reconciliationBreak = (ReconciliationBreakEntity) row[0];
+            BreakResolutionEntity resolution = (BreakResolutionEntity) row[1];
+            BreakWithHistory item = grouped.computeIfAbsent(reconciliationBreak.id,
+                    ignored -> new BreakWithHistory(reconciliationBreak, new ArrayList<>()));
+            if (resolution != null) item.history().add(new ResolutionView(resolution.resolution, resolution.note,
+                    resolution.operatorName, resolution.createdAt));
+        }
+        return grouped.values().stream().map(item -> breakView(item.entry(), List.copyOf(item.history()))).toList();
+    }
 
     private RunView view(ReconciliationRunEntity run) {
         long breakCount = runBreaks.countByRunId(run.id);
@@ -142,9 +155,15 @@ public class ReconciliationService {
     private BreakView breakView(ReconciliationBreakEntity b) {
         List<ResolutionView> history = resolutions.findByBreakIdOrderByCreatedAt(b.id).stream()
                 .map(r -> new ResolutionView(r.resolution, r.note, r.operatorName, r.createdAt)).toList();
+        return breakView(b, history);
+    }
+
+    private BreakView breakView(ReconciliationBreakEntity b, List<ResolutionView> history) {
         return new BreakView(b.id, b.runId, b.paymentId, b.externalPaymentId, b.breakType, b.details,
                 b.status, b.version, b.createdAt, history);
     }
+
+    private record BreakWithHistory(ReconciliationBreakEntity entry, List<ResolutionView> history) {}
 
     private static List<ExternalRow> parse(byte[] bytes) {
         String text = new String(bytes, StandardCharsets.UTF_8).replace("\r\n", "\n").strip();

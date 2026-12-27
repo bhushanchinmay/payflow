@@ -106,6 +106,9 @@ interface ReconciliationRunBreakCount {
 interface ReconciliationBreakRepository extends JpaRepository<ReconciliationBreakEntity, UUID> {
     Optional<ReconciliationBreakEntity> findByDedupeKey(String dedupeKey);
     List<ReconciliationBreakEntity> findAllByOrderByCreatedAtDesc();
+    @Query("select b, r from ReconciliationBreakEntity b left join BreakResolutionEntity r on r.breakId = b.id " +
+            "order by b.createdAt desc, b.id asc, r.createdAt asc, r.id asc")
+    List<Object[]> findAllWithResolutionHistory();
     long countByStatus(String status);
 }
 
