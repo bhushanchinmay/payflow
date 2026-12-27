@@ -97,6 +97,11 @@ interface ReconciliationRunRepository extends JpaRepository<ReconciliationRunEnt
     List<ReconciliationRunEntity> findAllByOrderByCreatedAtDesc();
 }
 
+interface ReconciliationRunBreakCount {
+    UUID getRunId();
+    long getBreakCount();
+}
+
 interface ReconciliationBreakRepository extends JpaRepository<ReconciliationBreakEntity, UUID> {
     Optional<ReconciliationBreakEntity> findByDedupeKey(String dedupeKey);
     List<ReconciliationBreakEntity> findAllByOrderByCreatedAtDesc();
@@ -105,6 +110,9 @@ interface ReconciliationBreakRepository extends JpaRepository<ReconciliationBrea
 
 interface ReconciliationRunBreakRepository extends JpaRepository<ReconciliationRunBreakEntity, ReconciliationRunBreakId> {
     long countByRunId(UUID runId);
+    @Query(value = "select rb.run_id as runId, count(rb.break_id) as breakCount " +
+            "from reconciliation_run_breaks rb group by rb.run_id", nativeQuery = true)
+    List<ReconciliationRunBreakCount> countByRuns();
 }
 
 interface BreakResolutionRepository extends JpaRepository<BreakResolutionEntity, UUID> {
