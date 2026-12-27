@@ -31,7 +31,7 @@ python3 mux.py               # adds your voice, writes outputs/PayFlow_demo.mp4
 
 `mux.py` prints each scene's voice length next to the scene length. Every line should say OK.
 
-To re-record your voice for one scene, replace that clip (for example `outputs/voice/08.m4a`) and make a new take. The scene lengths follow the clips.
+To re-record your voice for one scene, replace that clip (for example `outputs/voice/08.m4a`) and make a new take. The scene lengths follow the clips. Voice preparation reuses trimmed clips whose source, trimming options and output still match. Remove `outputs/voice/trimmed/prep-cache.json` to rebuild every clip after changing FFmpeg versions.
 
 Stop the copy when done (keeps its data):
 
