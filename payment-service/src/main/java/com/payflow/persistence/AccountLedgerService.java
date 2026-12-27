@@ -24,7 +24,12 @@ public class AccountLedgerService {
         return new AccountView(a.id, accounts.participantCode(id), a.name, a.currency, a.balance, a.reservedBalance, a.availableBalance());
     }
 
-    public List<AccountView> accounts() { return accounts.findAll().stream().map(a -> account(a.id)).toList(); }
+    public List<AccountView> accounts() {
+        return accounts.findAllWithParticipants().stream()
+                .map(a -> new AccountView(a.getId(), a.getParticipant(), a.getName(), a.getCurrency(),
+                        a.getBalance(), a.getReservedBalance(), a.getBalance().subtract(a.getReservedBalance())))
+                .toList();
+    }
 
     public List<LedgerEntryView> entries(UUID accountId) {
         account(accountId);
