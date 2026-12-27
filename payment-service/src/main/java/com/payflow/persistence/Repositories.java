@@ -42,6 +42,10 @@ interface LedgerEntryRepository extends JpaRepository<LedgerEntryEntity, UUID> {
     List<LedgerEntryEntity> findByAccountIdOrderByCreatedAt(UUID accountId);
     @Query("select e from LedgerEntryEntity e where e.journalId in :journalIds order by e.createdAt")
     List<LedgerEntryEntity> findByJournalIds(@Param("journalIds") List<UUID> journalIds);
+    @Query(value = "select a.id, a.balance, coalesce(sum(case when e.direction = 'CREDIT' then e.amount else -e.amount end), cast(0 as numeric(19,2))) " +
+            "from accounts a left join ledger_entries e on e.account_id = a.id " +
+            "group by a.id", nativeQuery = true)
+    List<Object[]> balanceProjectionByAccount();
     @Query(value = "select p.code, sum(case when e.direction = 'CREDIT' then e.amount else -e.amount end) " +
             "from ledger_entries e join journal_transactions j on j.id = e.journal_id " +
             "join accounts a on a.id = e.account_id join participants p on p.id = a.participant_id " +
