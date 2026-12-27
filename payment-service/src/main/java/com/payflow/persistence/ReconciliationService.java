@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class ReconciliationService {
@@ -120,11 +121,21 @@ public class ReconciliationService {
     }
 
     public RunView getRun(UUID id) { return runs.findById(id).map(this::view).orElseThrow(() -> new NoSuchElementException("Reconciliation run not found: " + id)); }
-    public List<RunView> listRuns() { return runs.findAllByOrderByCreatedAtDesc().stream().map(this::view).toList(); }
+    public List<RunView> listRuns() {
+        List<ReconciliationRunEntity> allRuns = runs.findAllByOrderByCreatedAtDesc();
+        if (allRuns.isEmpty()) return List.of();
+        Map<UUID, Long> breakCounts = runBreaks.countByRuns().stream()
+                .collect(Collectors.toMap(ReconciliationRunBreakCount::getRunId, ReconciliationRunBreakCount::getBreakCount));
+        return allRuns.stream().map(run -> view(run, breakCounts.getOrDefault(run.id, 0L))).toList();
+    }
     public List<BreakView> listBreaks() { return breaks.findAllByOrderByCreatedAtDesc().stream().map(this::breakView).toList(); }
 
     private RunView view(ReconciliationRunEntity run) {
         long breakCount = runBreaks.countByRunId(run.id);
+        return view(run, breakCount);
+    }
+
+    private RunView view(ReconciliationRunEntity run, long breakCount) {
         return new RunView(run.id, run.settlementDate, run.rowCount, breakCount, run.createdAt);
     }
 

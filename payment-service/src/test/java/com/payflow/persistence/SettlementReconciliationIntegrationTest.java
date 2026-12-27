@@ -18,9 +18,14 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -52,6 +57,7 @@ class SettlementReconciliationIntegrationTest {
     @Autowired ReconciliationService reconciliation;
     @Autowired TestRestTemplate http;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManagerFactory entityManagerFactory;
     @LocalServerPort int port;
 
     @Test
@@ -129,6 +135,46 @@ class SettlementReconciliationIntegrationTest {
         assertThrows(IllegalArgumentException.class, () -> reconciliation.importCsv(
                 csv("", "10.00", LocalDate.now(ZoneOffset.UTC)), "test"));
         assertEquals(runs, reconciliation.listRuns().size());
+    }
+
+    @Test
+    @Order(6)
+    void listRunsCountsBreaksInOneQueryAndKeepsSharedBreakLinks() {
+        UUID runWithBreak = UUID.randomUUID();
+        UUID runWithSharedBreak = UUID.randomUUID();
+        UUID runWithoutBreak = UUID.randomUUID();
+        UUID breakId = UUID.randomUUID();
+        Instant createdAt = Instant.now();
+        LocalDate date = LocalDate.now(ZoneOffset.UTC);
+        insertRun(runWithBreak, "count-test-one", date, createdAt);
+        insertRun(runWithSharedBreak, "count-test-two", date, createdAt.plusSeconds(1));
+        insertRun(runWithoutBreak, "count-test-zero", date, createdAt.plusSeconds(2));
+        jdbc.update("insert into reconciliation_breaks (id, run_id, external_payment_id, break_type, details, status, dedupe_key, version, created_at) " +
+                        "values (?, ?, ?, ?, ?, ?, ?, 0, ?)", breakId, runWithBreak, "shared-payment", "AMOUNT_MISMATCH", "details", "OPEN", "count-test-break", Timestamp.from(createdAt));
+        jdbc.update("insert into reconciliation_run_breaks (run_id, break_id, created_at) values (?, ?, ?), (?, ?, ?)",
+                runWithBreak, breakId, Timestamp.from(createdAt), runWithSharedBreak, breakId, Timestamp.from(createdAt.plusSeconds(1)));
+
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        List<ReconciliationService.RunView> listed;
+        long statements;
+        try {
+            statistics.clear();
+            listed = reconciliation.listRuns();
+            statements = statistics.getPrepareStatementCount();
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+
+        assertEquals(1, listed.stream().filter(run -> run.id().equals(runWithBreak)).findFirst().orElseThrow().breakCount());
+        assertEquals(1, listed.stream().filter(run -> run.id().equals(runWithSharedBreak)).findFirst().orElseThrow().breakCount());
+        assertEquals(0, listed.stream().filter(run -> run.id().equals(runWithoutBreak)).findFirst().orElseThrow().breakCount());
+        assertEquals(2, statements, "SQL statements for listing " + listed.size() + " runs");
+    }
+
+    private void insertRun(UUID id, String hash, LocalDate date, Instant createdAt) {
+        jdbc.update("insert into reconciliation_runs (id, input_hash, settlement_date, row_count, created_at) values (?, ?, ?, 1, ?)",
+                id, hash, date, Timestamp.from(createdAt));
     }
 
     private static byte[] csv(String id, String amount, LocalDate date) {
