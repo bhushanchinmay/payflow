@@ -90,6 +90,7 @@ interface SettlementWindowRepository extends JpaRepository<SettlementWindowEntit
 
 interface SettlementPositionRepository extends JpaRepository<SettlementPositionEntity, UUID> {
     List<SettlementPositionEntity> findByWindowIdOrderByParticipantCode(UUID windowId);
+    List<SettlementPositionEntity> findAllByOrderByWindowIdAscParticipantCodeAsc();
 }
 
 interface ReconciliationRunRepository extends JpaRepository<ReconciliationRunEntity, UUID> {

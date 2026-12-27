@@ -5,6 +5,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -66,7 +67,22 @@ public class SettlementService {
         return windows.findById(id).map(this::view).orElseThrow(() -> new NoSuchElementException("Settlement window not found: " + id));
     }
 
-    public List<WindowView> list() { return windows.findAllByOrderByBusinessDateDesc().stream().map(this::view).toList(); }
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<WindowView> list() {
+        List<SettlementWindowEntity> windowEntities = windows.findAllByOrderByBusinessDateDesc();
+        if (windowEntities.isEmpty()) return List.of();
+
+        Map<UUID, List<PositionView>> positionsByWindow = new HashMap<>();
+        positions.findAllByOrderByWindowIdAscParticipantCodeAsc()
+                .forEach(position -> positionsByWindow
+                        .computeIfAbsent(position.windowId, ignored -> new ArrayList<>())
+                        .add(new PositionView(position.participantCode, position.netAmount, position.currency)));
+
+        return windowEntities.stream()
+                .map(window -> new WindowView(window.id, window.businessDate, window.currency, window.status,
+                        window.createdAt, window.closedAt, positionsByWindow.getOrDefault(window.id, List.of())))
+                .toList();
+    }
 
     private WindowView view(SettlementWindowEntity w) {
         List<PositionView> positionViews = positions.findByWindowIdOrderByParticipantCode(w.id).stream()
