@@ -7,17 +7,32 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 interface AccountRepository extends JpaRepository<AccountEntity, UUID> {
+    @Query(value = "select a.id as id, p.code as participant, a.name as name, a.currency as currency, " +
+            "a.balance as balance, a.reserved_balance as reservedBalance " +
+            "from accounts a join participants p on p.id = a.participant_id", nativeQuery = true)
+    List<AccountWithParticipant> findAllWithParticipants();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from AccountEntity a where a.id in :ids order by a.id")
     List<AccountEntity> findLockedByIds(@Param("ids") List<UUID> ids);
     @Query(value = "select p.code from participants p join accounts a on a.participant_id = p.id where a.id = :accountId", nativeQuery = true)
     String participantCode(@Param("accountId") UUID accountId);
+}
+
+interface AccountWithParticipant {
+    UUID getId();
+    String getParticipant();
+    String getName();
+    String getCurrency();
+    BigDecimal getBalance();
+    BigDecimal getReservedBalance();
 }
 
 interface PaymentRepository extends JpaRepository<PaymentEntity, UUID> {
