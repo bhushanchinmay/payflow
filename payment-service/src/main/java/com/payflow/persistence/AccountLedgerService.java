@@ -43,11 +43,11 @@ public class AccountLedgerService {
     }
 
     public List<BalanceDifference> reconcileBalanceProjection() {
-        return accounts.findAll().stream().map(account -> {
-            BigDecimal calculated = entries.findByAccountIdOrderByCreatedAt(account.id).stream()
-                    .map(e -> e.direction == EntryDirection.CREDIT ? e.amount : e.amount.negate())
-                    .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2);
-            return new BalanceDifference(account.id, account.balance, calculated, account.balance.subtract(calculated));
+        return entries.balanceProjectionByAccount().stream().map(row -> {
+            UUID accountId = (UUID) row[0];
+            BigDecimal stored = ((BigDecimal) row[1]).setScale(2);
+            BigDecimal calculated = ((BigDecimal) row[2]).setScale(2);
+            return new BalanceDifference(accountId, stored, calculated, stored.subtract(calculated));
         }).filter(d -> d.difference().signum() != 0).toList();
     }
 
