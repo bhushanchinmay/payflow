@@ -74,5 +74,7 @@ scripts/demo.sh    repeatable local demonstration
 
 Run tests with `mvn verify`. PostgreSQL integration tests use Testcontainers and skip only when Docker is unavailable.
 
+[Load test results](docs/LOAD_TEST.md) show that password checks, not payment work, currently limit throughput.
+
 See [the architecture](docs/ARCHITECTURE.md), [the local demo](docs/DEMO.md), and [the decision log](docs/DECISIONS.md).
 
