@@ -172,6 +172,50 @@ class SettlementReconciliationIntegrationTest {
         assertEquals(2, statements, "SQL statements for listing " + listed.size() + " runs");
     }
 
+    @Test
+    @Order(7)
+    void ledgerPageRequiresAuthenticationAndBoundsTheEntries() {
+        String base = "http://localhost:" + port + "/api/v1/ledger-entries";
+        var auditor = http.withBasicAuth("auditor", "auditor-local");
+        assertEquals(HttpStatus.UNAUTHORIZED,
+                http.getForEntity(base, String.class).getStatusCode());
+        assertEquals(HttpStatus.UNAUTHORIZED,
+                http.withBasicAuth("auditor", "incorrect").getForEntity(base, String.class).getStatusCode());
+        assertEquals(HttpStatus.OK,
+                http.withBasicAuth("operator", "operator-local").getForEntity(base, String.class).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN,
+                auditor.postForEntity(base, HttpEntity.EMPTY, String.class).getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST,
+                auditor.getForEntity(base + "?page=-1", String.class).getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND,
+                auditor.getForEntity(base + "?accountId=" + UUID.randomUUID(), String.class).getStatusCode());
+
+        int count = jdbc.queryForObject("select count(*) from ledger_entries where account_id = ?", Integer.class, BANK_A);
+        jdbc.update("""
+                insert into ledger_entries(id,journal_id,account_id,direction,amount,currency,created_at)
+                select md5('ledger-page-' || i)::uuid, '00000000-0000-0000-0000-000000000001',
+                       ?, 'CREDIT', 1, 'INR', '2025-01-01T00:00:00Z'
+                from generate_series(1, 51) i
+                """, BANK_A);
+        String filtered = base + "?accountId=" + BANK_A;
+        var first = auditor.getForEntity(filtered, AccountLedgerService.LedgerPage.class);
+        var second = auditor.getForEntity(filtered + "&page=1", AccountLedgerService.LedgerPage.class);
+        assertEquals(HttpStatus.OK, first.getStatusCode());
+        assertEquals(HttpStatus.OK, second.getStatusCode());
+        assertEquals(50, first.getBody().entries().size());
+        assertEquals(count + 1, second.getBody().entries().size());
+        assertTrue(first.getBody().hasNext());
+        assertFalse(second.getBody().hasNext());
+        var returned = java.util.stream.Stream.concat(first.getBody().entries().stream(),
+                second.getBody().entries().stream()).toList();
+        assertTrue(returned.stream().allMatch(entry -> entry.accountId().equals(BANK_A)));
+        assertEquals(count + 51, returned.stream().map(AccountLedgerService.LedgerEntryView::id).distinct().count());
+        var expected = jdbc.queryForList("""
+                select id from ledger_entries where account_id = ? order by created_at desc, id desc
+                """, UUID.class, BANK_A);
+        assertEquals(expected, returned.stream().map(AccountLedgerService.LedgerEntryView::id).toList());
+    }
+
     private void insertRun(UUID id, String hash, LocalDate date, Instant createdAt) {
         jdbc.update("insert into reconciliation_runs (id, input_hash, settlement_date, row_count, created_at) values (?, ?, ?, 1, ?)",
                 id, hash, date, Timestamp.from(createdAt));

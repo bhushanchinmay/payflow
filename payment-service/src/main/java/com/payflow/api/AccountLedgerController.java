@@ -21,6 +21,11 @@ class AccountLedgerController {
         return Map.of("accountId", id, "balance", a.balance(), "reservedBalance", a.reservedBalance(), "availableBalance", a.availableBalance(), "currency", a.currency());
     }
     @GetMapping("/accounts/{id}/entries") List<AccountLedgerService.LedgerEntryView> entries(@PathVariable UUID id) { return service.entries(id); }
+    @GetMapping("/ledger-entries")
+    AccountLedgerService.LedgerPage ledgerPage(@RequestParam(required = false) UUID accountId,
+                                               @RequestParam(defaultValue = "0") int page) {
+        return service.ledgerPage(accountId, page);
+    }
     @GetMapping("/journal-transactions/{id}") AccountLedgerService.JournalView journal(@PathVariable UUID id) { return service.journal(id); }
     @GetMapping("/balance-reconciliation") List<AccountLedgerService.BalanceDifference> balanceReconciliation() { return service.reconcileBalanceProjection(); }
 }

@@ -1,6 +1,7 @@
 package com.payflow.persistence;
 
 import com.payflow.kernel.EntryDirection;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -11,6 +12,7 @@ import java.util.UUID;
 
 @Service
 public class AccountLedgerService {
+    private static final int LEDGER_PAGE_SIZE = 50;
     private final AccountRepository accounts;
     private final LedgerEntryRepository entries;
     private final JournalTransactionRepository journals;
@@ -36,6 +38,19 @@ public class AccountLedgerService {
         return entries.findByAccountIdOrderByCreatedAt(accountId).stream().map(this::view).toList();
     }
 
+    public LedgerPage ledgerPage(UUID accountId, int page) {
+        if (page < 0 || page > Integer.MAX_VALUE / LEDGER_PAGE_SIZE) {
+            throw new IllegalArgumentException("Invalid ledger page");
+        }
+        if (accountId != null && !accounts.existsById(accountId)) {
+            throw new NoSuchElementException("Account not found: " + accountId);
+        }
+        var request = PageRequest.of(page, LEDGER_PAGE_SIZE);
+        var slice = accountId == null ? entries.findAllByOrderByCreatedAtDescIdDesc(request)
+                : entries.findByAccountIdOrderByCreatedAtDescIdDesc(accountId, request);
+        return new LedgerPage(slice.map(this::view).getContent(), slice.hasNext());
+    }
+
     public JournalView journal(UUID id) {
         JournalTransactionEntity journal = journals.findById(id).orElseThrow(() -> new NoSuchElementException("Journal transaction not found: " + id));
         return new JournalView(journal.id, journal.paymentId, journal.type, journal.createdAt,
@@ -59,6 +74,7 @@ public class AccountLedgerService {
                               BigDecimal reservedBalance, BigDecimal availableBalance) {}
     public record LedgerEntryView(UUID id, UUID journalId, UUID accountId, EntryDirection direction,
                                   BigDecimal amount, String currency, Instant createdAt) {}
+    public record LedgerPage(List<LedgerEntryView> entries, boolean hasNext) {}
     public record JournalView(UUID id, UUID paymentId, String type, Instant createdAt, List<LedgerEntryView> entries) {}
     public record BalanceDifference(UUID accountId, BigDecimal storedBalance, BigDecimal ledgerBalance, BigDecimal difference) {}
 }

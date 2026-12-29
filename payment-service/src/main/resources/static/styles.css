@@ -25,3 +25,7 @@ th { color: #5a6965; font-size: .74rem; text-transform: uppercase; letter-spacin
 code { font-size: .78rem; }
 @media (max-width: 600px) { header { padding: 20px; } main, nav { padding-left: 14px; padding-right: 14px; } }
 
+
+#ledger-account { font: inherit; margin: 0 0 10px 8px; max-width: 75%; padding: 6px; }
+.ledger-pagination { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+button:disabled { cursor: default; opacity: .55; }

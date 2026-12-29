@@ -39,6 +39,8 @@ The operations page has four views:
 - Settlement windows and participant positions.
 - Reconciliation runs and open differences.
 
+The page loads the selected tab. Use **Show timeline** beside a payment to see its history. The ledger shows 50 entries at a time, newest first, and you can filter it by account. **Refresh data** reloads the selected tab and starts the ledger at the first page.
+
 Metrics are at <http://localhost:8080/actuator/prometheus>. Health is at <http://localhost:8080/actuator/health>.
 
 To configure the simulated result for the next payment request:

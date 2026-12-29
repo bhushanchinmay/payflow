@@ -2,6 +2,8 @@ package com.payflow.persistence;
 
 import com.payflow.kernel.PaymentStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -55,6 +57,8 @@ interface JournalTransactionRepository extends JpaRepository<JournalTransactionE
 interface LedgerEntryRepository extends JpaRepository<LedgerEntryEntity, UUID> {
     List<LedgerEntryEntity> findByJournalIdOrderByCreatedAt(UUID journalId);
     List<LedgerEntryEntity> findByAccountIdOrderByCreatedAt(UUID accountId);
+    Slice<LedgerEntryEntity> findAllByOrderByCreatedAtDescIdDesc(Pageable page);
+    Slice<LedgerEntryEntity> findByAccountIdOrderByCreatedAtDescIdDesc(UUID accountId, Pageable page);
     @Query("select e from LedgerEntryEntity e where e.journalId in :journalIds order by e.createdAt")
     List<LedgerEntryEntity> findByJournalIds(@Param("journalIds") List<UUID> journalIds);
     @Query(value = "select a.id, a.balance, coalesce(sum(case when e.direction = 'CREDIT' then e.amount else -e.amount end), cast(0 as numeric(19,2))) " +

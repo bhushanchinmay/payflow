@@ -184,7 +184,10 @@ async function moveAndClick(page, selector, label) {
   await page.mouse.down(); await sleep(rand(60, 110)); await page.mouse.up();
   await sleep(rand(400, 650));
 }
-const tab = (page, view) => moveAndClick(page, `.tab[data-view="${view}"]`, `tab ${view}`);
+async function tab(page, view) {
+  await moveAndClick(page, `.tab[data-view="${view}"]`, `tab ${view}`);
+  await page.waitForFunction(() => document.querySelector('#message').textContent.startsWith('Updated'));
+}
 async function refresh(page) {
   await moveAndClick(page, '#refresh', 'Refresh');
   await page.waitForFunction(() => document.querySelector('#message').textContent.startsWith('Updated'), null, { timeout: 15000 });
@@ -339,7 +342,7 @@ async function main() {
       await termPrint(page, [[`HTTP ${r.status} Accepted`, 'dim'], [pick(r.json.payment, ['id', 'status']), 'k']]);
       await page.evaluate(() => window.__term.prompt());
       await tab(page, 'accounts'); await refresh(page);
-      await page.evaluate(() => document.querySelector('#account-data h3')?.scrollIntoView({ behavior: 'smooth' }));
+      await page.evaluate(() => document.querySelector('#ledger h3')?.scrollIntoView({ behavior: 'smooth' }));
       await sleep(2200);
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
     });
