@@ -20,6 +20,8 @@ Measured by the [Load test workflow](https://github.com/bhushanchinmay/payflow/a
 
 "Completed" includes the time for Kafka, the rail simulator, and the final ledger entries.
 
+Two other runs of the same workflow accepted 39 to 46 payments per second. Shared machines vary, so treat differences of this size as noise.
+
 ## What limits it
 
 | Request | Per second | p95 latency |
