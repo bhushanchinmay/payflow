@@ -103,14 +103,17 @@ def main():
     parser.add_argument("--pairs", type=int, default=20, help="account pairs; 1 makes every payment use the same accounts")
     parser.add_argument("--workers", type=int, default=16)
     parser.add_argument("--seconds", type=int, default=15)
-    parser.add_argument("--reads", action="store_true", help="compare a public and an authenticated read instead")
+    parser.add_argument("--reads", action="store_true", help="measure the cost of a login instead")
     args = parser.parse_args()
     urls = args.url or ["http://localhost:8080"]
     headers = {"Authorization": "Basic " + base64.b64encode(args.auth.encode()).decode(), "Content-Type": "application/json"}
 
     if args.reads:
         account = "/api/v1/accounts/00000000-0000-0000-0000-000000000101"
-        for name, path, sent in (("public health check", "/actuator/health", {}), ("authenticated account read", account, headers)):
+        # The health check is public, but a password is still checked when one is sent.
+        for name, path, sent in (("health check without a login", "/actuator/health", {}),
+                                 ("health check with a login", "/actuator/health", headers),
+                                 ("account read with a login", account, headers)):
             print(name)
             run_clients(urls, args.workers, args.seconds, lambda n, i: ("GET", path, None, sent))
         return
