@@ -17,7 +17,19 @@
 <main>
   <p id="message" role="status"></p>
   <section id="payments" class="panel active"><h2>Payment status</h2><div id="payment-data"></div></section>
-  <section id="accounts" class="panel"><h2>Balances and immutable entries</h2><div id="account-data"></div></section>
+  <section id="accounts" class="panel"><h2>Balances and immutable entries</h2><div id="account-data"></div>
+    <section id="ledger" hidden>
+      <h3>Immutable entries</h3>
+      <label for="ledger-account">Account</label>
+      <select id="ledger-account"></select>
+      <div id="ledger-data"></div>
+      <div class="ledger-pagination">
+        <button type="button" id="ledger-previous" disabled>Previous</button>
+        <span id="ledger-page"></span>
+        <button type="button" id="ledger-next" disabled>Next</button>
+      </div>
+    </section>
+  </section>
   <section id="settlements" class="panel"><h2>Settlement windows</h2><div id="settlement-data"></div></section>
   <section id="reconciliation" class="panel"><h2>Runs and unresolved breaks</h2><div id="reconciliation-data"></div></section>
 </main>
