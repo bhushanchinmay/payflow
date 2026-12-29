@@ -7,6 +7,8 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -43,6 +45,7 @@ class OutboxPublisherConcurrencyIntegrationTest {
 
     @Autowired OutboxPublisher publisher;
     @Autowired OutboxEventRepository outbox;
+    @Autowired PlatformTransactionManager transactionManager;
     @MockitoBean KafkaTemplate<String, String> kafka;
 
     @Test
@@ -79,6 +82,30 @@ class OutboxPublisherConcurrencyIntegrationTest {
         assertEquals(List.of(first.aggregateId.toString(), second.aggregateId.toString()), sentKeys);
         assertNotNull(outbox.findById(first.id).orElseThrow().publishedAt);
         assertNotNull(outbox.findById(second.id).orElseThrow().publishedAt);
+    }
+
+    @Test
+    void crashBeforeCommitSendsTheSameEventAgain() {
+        OutboxEventEntity event = pendingEvent();
+        List<String> messages = new CopyOnWriteArrayList<>();
+        when(kafka.send(anyString(), anyString(), anyString())).thenAnswer(call -> {
+            messages.add(call.getArgument(2));
+            return CompletableFuture.completedFuture(null);
+        });
+
+        // Rolling back after the send leaves the same database state as a crash before the commit.
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            publisher.publishPending();
+            status.setRollbackOnly();
+        });
+        assertNull(outbox.findById(event.id).orElseThrow().publishedAt);
+
+        publisher.publishPending();
+
+        assertEquals(2, messages.size());
+        assertEquals(messages.get(0), messages.get(1));
+        assertTrue(messages.get(0).contains(event.id.toString()));
+        assertNotNull(outbox.findById(event.id).orElseThrow().publishedAt);
     }
 
     private OutboxEventEntity pendingEvent() {
