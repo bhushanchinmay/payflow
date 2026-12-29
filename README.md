@@ -72,7 +72,7 @@ docs/              architecture, demo, and decision record
 scripts/demo.sh    repeatable local demonstration
 ```
 
-Run tests with `mvn verify`. PostgreSQL integration tests use Testcontainers and skip only when Docker is unavailable.
+Run tests with `./scripts/verify.sh`. PostgreSQL integration tests use Testcontainers. Plain `mvn verify` skips them when Docker is unreachable and still reports success, so the script fails if any test was skipped. GitHub Actions runs the same script.
 
 See [the architecture](docs/ARCHITECTURE.md), [the local demo](docs/DEMO.md), and [the decision log](docs/DECISIONS.md).
 

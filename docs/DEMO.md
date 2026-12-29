@@ -56,10 +56,17 @@ Supported values are `SUCCESS`, `REJECTED`, and `TIMEOUT`.
 With Docker running:
 
 ```bash
-mvn verify
+./scripts/verify.sh
 ```
 
-The suite contains Java checks for money, journals, request conflicts, rail result persistence, and retry behavior. PostgreSQL tests cover payment processing, settlement, recurring reconciliation differences, immutable history, and HTTP role permissions. These tests disable Kafka listeners and the scheduled publisher. The scenario runner checks the full broker flow separately. Without Docker, the PostgreSQL tests are skipped.
+The script finds Colima on a Mac if Docker Desktop is not used. To run `mvn` directly with Colima, first set:
+
+```bash
+export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+```
+
+The suite contains Java checks for money, journals, request conflicts, rail result persistence, and retry behavior. PostgreSQL tests cover payment processing, settlement, recurring reconciliation differences, immutable history, and HTTP role permissions. These tests disable Kafka listeners and the scheduled publisher. The scenario runner checks the full broker flow separately. Without Docker, the PostgreSQL tests are skipped and the script fails.
 
 ## Stop
 
