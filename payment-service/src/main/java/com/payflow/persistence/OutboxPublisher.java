@@ -9,7 +9,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 
 @Component
 public class OutboxPublisher {
@@ -41,7 +40,7 @@ public class OutboxPublisher {
                 envelope.put("correlationId", event.correlationId);
                 envelope.set("payload", json.readTree(event.payload));
                 kafka.send(topic, event.aggregateId.toString(), json.writeValueAsString(envelope)).get();
-                event.published(Instant.now());
+                event.published(DatabaseTime.now());
             } catch (Exception failure) {
                 event.failed(failure);
             }
@@ -53,6 +52,6 @@ public class OutboxPublisher {
         OutboxEventEntity event = outbox.findById(id).orElseThrow(() -> new java.util.NoSuchElementException("Outbox event not found: " + id));
         event.replay();
         audits.save(new AuditRecordEntity("PARKING_LOT_EVENT_REPLAYED", "OUTBOX_EVENT", id.toString(), operator,
-                "Event returned to the outbox", Instant.now()));
+                "Event returned to the outbox", DatabaseTime.now()));
     }
 }

@@ -36,8 +36,8 @@ public class SettlementService {
         requireInr(currency);
         guard.lock(businessDate);
         Optional<SettlementWindowEntity> existing = windows.findByBusinessDateAndCurrency(businessDate, currency);
-        SettlementWindowEntity window = existing.orElseGet(() -> windows.save(new SettlementWindowEntity(UUID.randomUUID(), businessDate, currency, Instant.now())));
-        if (existing.isEmpty()) audits.save(new AuditRecordEntity("SETTLEMENT_WINDOW_CREATED", "SETTLEMENT_WINDOW", window.id.toString(), operator, businessDate.toString(), Instant.now()));
+        SettlementWindowEntity window = existing.orElseGet(() -> windows.save(new SettlementWindowEntity(UUID.randomUUID(), businessDate, currency, DatabaseTime.now())));
+        if (existing.isEmpty()) audits.save(new AuditRecordEntity("SETTLEMENT_WINDOW_CREATED", "SETTLEMENT_WINDOW", window.id.toString(), operator, businessDate.toString(), DatabaseTime.now()));
         return view(window);
     }
 
@@ -56,9 +56,9 @@ public class SettlementService {
         Map<String, BigDecimal> calculated = new TreeMap<>();
         for (Object[] row : ledgerEntries.netPositions(start, end)) calculated.put((String) row[0], ((BigDecimal) row[1]).setScale(2));
         calculated.forEach((participant, amount) -> positions.save(new SettlementPositionEntity(UUID.randomUUID(), window.id, participant, amount, window.currency)));
-        window.close(Instant.now());
+        window.close(DatabaseTime.now());
         audits.save(new AuditRecordEntity("SETTLEMENT_WINDOW_CLOSED", "SETTLEMENT_WINDOW", window.id.toString(), operator,
-                "positions=" + calculated, Instant.now()));
+                "positions=" + calculated, DatabaseTime.now()));
         calculated.values().forEach(amount -> metrics.summary("payflow.settlement.position", "currency", window.currency).record(amount.abs().doubleValue()));
         return view(window);
     }

@@ -44,7 +44,7 @@ public class ReconciliationService {
         if (rows.stream().anyMatch(row -> !settlementDate.equals(row.settlementDate))) {
             throw new IllegalArgumentException("All CSV rows must have the same settlement_date");
         }
-        Instant now = Instant.now();
+        Instant now = DatabaseTime.now();
         ReconciliationRunEntity run = runs.save(new ReconciliationRunEntity(UUID.randomUUID(), hash, settlementDate, rows.size(), now));
         Set<String> externalIds = new HashSet<>();
         for (ExternalRow row : rows) {
@@ -85,7 +85,7 @@ public class ReconciliationService {
 
     private void addBreak(ReconciliationRunEntity run, PaymentEntity payment, String externalId, String type, String details, String operator) {
         String dedupe = run.settlementDate + "|" + externalId + "|" + type;
-        Instant now = Instant.now();
+        Instant now = DatabaseTime.now();
         ReconciliationBreakEntity reconciliationBreak = breaks.findByDedupeKey(dedupe).orElseGet(() ->
                 breaks.save(new ReconciliationBreakEntity(UUID.randomUUID(), run.id,
                         payment == null ? null : payment.id, externalId, type, details, dedupe, now)));
@@ -113,9 +113,9 @@ public class ReconciliationService {
                 .orElseThrow(() -> new NoSuchElementException("Reconciliation break not found: " + id));
         if (reconciliationBreak.version != version) throw new IllegalStateException("Break was changed by another operator; reload and try again");
         reconciliationBreak.resolve();
-        resolutions.save(new BreakResolutionEntity(UUID.randomUUID(), id, resolution, note, operator, Instant.now()));
+        resolutions.save(new BreakResolutionEntity(UUID.randomUUID(), id, resolution, note, operator, DatabaseTime.now()));
         audits.save(new AuditRecordEntity("RECONCILIATION_BREAK_RESOLVED", "RECONCILIATION_BREAK", id.toString(), operator,
-                resolution + ": " + note, Instant.now()));
+                resolution + ": " + note, DatabaseTime.now()));
         breaks.flush();
         return breakView(reconciliationBreak);
     }
