@@ -52,5 +52,7 @@ Creating a payment, reserving funds, writing its timeline, audit record, and out
 
 Publishing to Kafka is deliberately separate. If the process or broker fails, the outbox row remains pending and is tried again. This gives at-least-once delivery without claiming end-to-end exactly-once processing.
 
+After five failed attempts, an event goes to `<topic>.parking-lot` and leaves the outbox queue, so one bad event cannot retry forever. A payment whose request is parked stays `SENT` with its funds reserved. An operator can queue the event again with `POST /api/v1/outbox/{id}/replay`, and the replay is written to the audit log.
+
 Several publishers can run at once. Each locks the rows it is sending with `FOR UPDATE SKIP LOCKED`, so the others skip those rows. A crash after Kafka accepts an event but before the commit can still send it again.
 

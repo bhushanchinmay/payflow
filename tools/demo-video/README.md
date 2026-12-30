@@ -2,6 +2,10 @@
 
 Makes `outputs/PayFlow_demo.mp4` from the live app plus the voice clips in `outputs/voice/`.
 
+## Requirements
+
+Node.js, Python 3, FFmpeg, and Docker. Add your own voice clips as `outputs/voice/01.m4a` to `outputs/voice/13.m4a`. They are not in the repository.
+
 ## One-time setup
 
 ```bash
