@@ -72,6 +72,8 @@ class PaymentPlatformIntegrationTest {
         }
 
         PaymentService.PaymentView unknown = payments.create("unknown-1", BANK_A, BANK_B, new BigDecimal("10.00"), "INR", "test");
+        // Only fails where the system clock is finer than PostgreSQL's microseconds, such as Linux.
+        assertEquals(unknown.createdAt(), payments.get(unknown.id()).createdAt());
         payments.applyRailResult(UUID.randomUUID(), unknown.id(), "TIMEOUT", "test");
         assertEquals(PaymentStatus.UNKNOWN, payments.get(unknown.id()).status());
         assertTrue(ledger.account(BANK_A).reservedBalance().compareTo(BigDecimal.ZERO) > 0);
