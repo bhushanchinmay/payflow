@@ -1,0 +1,62 @@
+name: Load test
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['tools/load-test/**', '.github/workflows/load-test.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB_URL: jdbc:postgresql://localhost:15432/payflow
+      KAFKA_BOOTSTRAP_SERVERS: localhost:29092
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build
+        run: mvn -q -B package -DskipTests
+
+      - name: Start the database, Kafka, the rail simulator and two service copies
+        run: |
+          docker compose up -d --wait --quiet-pull postgres kafka
+          mkdir -p logs
+          java -jar rail-simulator/target/rail-simulator-*.jar > logs/rail.log 2>&1 &
+          for port in 8080 8082; do
+            java -Xmx1g -jar payment-service/target/payment-service-*.jar --server.port=$port > logs/payment-$port.log 2>&1 &
+            timeout 90 bash -c "until curl -sf localhost:$port/actuator/health; do sleep 1; done"
+          done
+
+      - name: Measure
+        run: |
+          set -o pipefail
+          {
+            echo "machine: $(nproc) CPUs, $(free -h | awk '/Mem:/ {print $2}') memory, $(lscpu | sed -n 's/^Model name: *//p')"
+            one=(--url http://localhost:8080)
+            two=(--url http://localhost:8080 --url http://localhost:8082)
+            test=tools/load-test/load_test.py
+            echo "# warm-up, ignore"
+            python3 $test "${two[@]}" --seconds 20
+            echo "# reads"
+            python3 $test "${one[@]}" --reads --seconds 10
+            for run in 1 2; do
+              echo "# run $run"
+              python3 $test "${one[@]}" --pairs 20
+              python3 $test "${one[@]}" --pairs 1
+              python3 $test "${two[@]}" --pairs 20
+            done
+          } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Show service errors
+        if: always()
+        run: grep -hE 'WARN|ERROR' logs/*.log | cut -c1-300 | sort | uniq -c | sort -rn | head -20 || true
