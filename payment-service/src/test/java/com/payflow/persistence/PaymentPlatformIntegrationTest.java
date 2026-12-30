@@ -89,6 +89,16 @@ class PaymentPlatformIntegrationTest {
         assertTrue(reconciliation.listBreaks().stream().anyMatch(b -> b.type().equals("AMOUNT_MISMATCH")));
     }
 
+    @Test
+    void acceptsTheLongestAllowedIdempotencyKey() {
+        String createKey = "c".repeat(200);
+        PaymentService.PaymentView payment = payments.create(createKey, BANK_A, BANK_B, new BigDecimal("1.00"), "INR", "test");
+        assertEquals(PaymentStatus.SENT, payment.status());
+        payments.applyRailResult(UUID.randomUUID(), payment.id(), "SUCCESS", createKey);
+        payments.reverse(payment.id(), "r".repeat(200), "test");
+        assertEquals(PaymentStatus.REVERSED, payments.get(payment.id()).status());
+    }
+
     private static byte[] csv(String id, String amount, String currency, String status, LocalDate date) {
         return ("external_payment_id,amount,currency,external_status,settlement_date\n" +
                 id + "," + amount + "," + currency + "," + status + "," + date + "\n").getBytes(StandardCharsets.UTF_8);
