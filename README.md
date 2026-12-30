@@ -16,7 +16,7 @@ PayFlow is a backend-first banking demo for account-to-account payments. It focu
 
 ## Run locally
 
-Requirements: Docker Desktop and Docker Compose.
+Requirements: Docker Desktop and Docker Compose. The test suite also needs Java 21, Maven, and Python 3.
 
 ```bash
 COMPOSE_PROJECT_NAME=payflow-live docker compose up --build -d
@@ -70,6 +70,8 @@ payment-service/   payment, accounts, ledger, outbox, settlement, reconciliation
 rail-simulator/    consumes payment requests and returns success, rejection, or timeout
 docs/              architecture, demo, and decision record
 scripts/demo.sh    repeatable local demonstration
+scripts/verify.sh  full test suite, fails if any test is skipped
+tools/demo-video/  records the demo video
 ```
 
 Run tests with `./scripts/verify.sh`. PostgreSQL integration tests use Testcontainers. Plain `mvn verify` skips them when Docker is unreachable and still reports success, so the script fails if any test was skipped. GitHub Actions runs the same script.

@@ -26,7 +26,7 @@ const CARDS_ONLY = args.includes('--cards-only');
 const TAG = Date.now().toString(36).slice(-4);
 const SCENE_PAD = 0.6; // seconds of breathing room after each voice clip
 
-// Fallback scene lengths (seconds) when a voice clip is missing. Matches SCRIPT.md estimates.
+// Fallback scene lengths (seconds) when a voice clip is missing.
 const DEFAULT_SECONDS = [8, 15, 8, 12, 9, 9, 11, 13, 11, 9, 12, 11, 8];
 const voiceSeconds = i => {
   const f = path.join(VOICE, String(i).padStart(2, '0') + '.wav');
