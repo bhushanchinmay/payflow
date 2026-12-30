@@ -74,7 +74,7 @@ public class PaymentService {
     }
 
     private PaymentView createInTransaction(String idempotencyKey, UUID sourceId, UUID destinationId, BigDecimal rawAmount, String currency, String operator) {
-        Instant now = Instant.now();
+        Instant now = DatabaseTime.now();
         settlementGuard.requireOpen(now.atZone(ZoneOffset.UTC).toLocalDate());
         if (sourceId.equals(destinationId)) throw new IllegalArgumentException("Source and destination accounts must differ");
         Money amount = new Money(rawAmount, Currency.getInstance(currency));
@@ -112,10 +112,10 @@ public class PaymentService {
         if (processedEvents.existsById(eventId)) return;
         PaymentEntity payment = payments.findById(paymentId).orElseThrow(() -> new NoSuchElementException("Payment not found: " + paymentId));
         if (payment.status != PaymentStatus.SENT && payment.status != PaymentStatus.UNKNOWN) {
-            processedEvents.save(new ProcessedEventEntity(eventId, Instant.now()));
+            processedEvents.save(new ProcessedEventEntity(eventId, DatabaseTime.now()));
             return;
         }
-        Instant now = Instant.now();
+        Instant now = DatabaseTime.now();
         switch (result) {
             case "SUCCESS" -> commit(payment, now, "rail");
             case "REJECTED" -> reject(payment, now, "RAIL_REJECTED", "rail");
@@ -134,7 +134,7 @@ public class PaymentService {
     public PaymentView confirmUnknown(UUID paymentId, String externalStatus, String operator) {
         PaymentEntity payment = payments.findById(paymentId).orElseThrow(() -> new NoSuchElementException("Payment not found: " + paymentId));
         if (payment.status != PaymentStatus.UNKNOWN) return view(payment);
-        Instant now = Instant.now();
+        Instant now = DatabaseTime.now();
         if ("COMMITTED".equals(externalStatus) || "SUCCESS".equals(externalStatus)) commit(payment, now, operator);
         else if ("REJECTED".equals(externalStatus)) reject(payment, now, "RECONCILIATION_CONFIRMED_REJECTION", operator);
         else throw new IllegalArgumentException("External status cannot resolve UNKNOWN: " + externalStatus);
@@ -181,7 +181,7 @@ public class PaymentService {
         PaymentEntity payment = payments.findById(paymentId).orElseThrow(() -> new NoSuchElementException("Payment not found: " + paymentId));
         if (payment.status == PaymentStatus.REVERSED) return view(payment);
         if (payment.status != PaymentStatus.COMMITTED) throw new IllegalStateException("Only a committed payment can be reversed");
-        Instant now = Instant.now();
+        Instant now = DatabaseTime.now();
         settlementGuard.requireOpen(now.atZone(ZoneOffset.UTC).toLocalDate());
         Map<UUID, AccountEntity> locked = lockAccounts(payment.sourceAccountId, payment.destinationAccountId);
         AccountEntity receiver = locked.get(payment.destinationAccountId);
