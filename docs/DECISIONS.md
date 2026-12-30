@@ -50,6 +50,8 @@ Rejected: writing to PostgreSQL and Kafka directly in one request.
 
 Cost: events arrive after a short delay and need a worker. Revisit only if the chosen database and broker support a simpler proven atomic method.
 
+Concurrent publishers use `SKIP LOCKED` rather than a claim lease. This needs no new columns or expiry rules, but a transaction and its row locks stay open while a batch is sent. Separate publishers may also send events out of order. Move to short claim transactions with a lease if slow Kafka sends hold connections for too long.
+
 ## 7. Keep uncertain money reserved
 
 Chosen: a timeout moves the payment to `UNKNOWN`. Reserved money stays unavailable until reconciliation confirms success or rejection.

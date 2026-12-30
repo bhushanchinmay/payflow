@@ -2,11 +2,13 @@ package com.payflow.persistence;
 
 import com.payflow.kernel.PaymentStatus;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
@@ -81,6 +83,9 @@ interface ReversalRepository extends JpaRepository<ReversalEntity, UUID> {
 interface AuditRecordRepository extends JpaRepository<AuditRecordEntity, Long> {}
 
 interface OutboxEventRepository extends JpaRepository<OutboxEventEntity, UUID> {
+    // -2 is Hibernate's SKIP LOCKED: another publisher skips rows being sent instead of resending or waiting.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2"))
     List<OutboxEventEntity> findTop100ByPublishedAtIsNullOrderByOccurredAt();
     long countByPublishedAtIsNull();
 }

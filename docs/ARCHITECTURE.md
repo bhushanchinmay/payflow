@@ -52,3 +52,5 @@ Creating a payment, reserving funds, writing its timeline, audit record, and out
 
 Publishing to Kafka is deliberately separate. If the process or broker fails, the outbox row remains pending and is tried again. This gives at-least-once delivery without claiming end-to-end exactly-once processing.
 
+Several publishers can run at once. Each locks the rows it is sending with `FOR UPDATE SKIP LOCKED`, so the others skip those rows. A crash after Kafka accepts an event but before the commit can still send it again.
+
